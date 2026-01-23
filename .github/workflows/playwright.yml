@@ -47,6 +47,8 @@ jobs:
 
       - name: Run Playwright tests (Shard ${{ matrix.shard }}/${{ matrix.total-shards }})
         run: npx playwright test --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
+      - name: Ensure reports folder exists
+        run: mkdir -p reports
 
       # 🔹 Rapport Playwright HTML
       - name: Upload Playwright report
