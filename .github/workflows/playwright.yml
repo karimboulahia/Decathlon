@@ -8,62 +8,76 @@ on:
 
 jobs:
   test:
-    timeout-minutes: 60
+    name: Playwright shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     strategy:
+      fail-fast: false
       matrix:
         shard: [1, 2, 3]
         total-shards: [3]
 
     steps:
+      # 🔹 Checkout du code
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
+      # 🔹 Setup Node.js
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v4
         with:
           node-version: lts/*
 
-      # 🔹 Cache des dépendances Node
+      # 🔹 Cache node_modules
       - name: Cache node modules
         uses: actions/cache@v3
         with:
           path: node_modules
           key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
 
-      # 🔹 Cache des navigateurs Playwright
+      # 🔹 Cache Playwright browsers
       - name: Cache Playwright browsers
         uses: actions/cache@v3
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
 
+      # 🔹 Install dependencies
       - name: Install dependencies
         run: npm ci
 
+      # 🔹 Install Playwright browsers
       - name: Install Playwright browsers
         run: npx playwright install --with-deps
 
-      - name: Run Playwright tests (Shard ${{ matrix.shard }}/${{ matrix.total-shards }})
-        run: npx playwright test --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
-      - name: Ensure reports folder exists
-        run: mkdir -p reports
+      # 🔹 Run Playwright tests (avec sharding)
+      - name: Run Playwright tests
+        run: |
+          npx playwright test \
+            --shard=${{ matrix.shard }}/${{ matrix.total-shards }}
 
-      # 🔹 Rapport Playwright HTML
-      - name: Upload Playwright report
-        uses: actions/upload-artifact@v4
+      # 🔹 GARANTIE : reports/ contient toujours au moins 1 fichier
+      - name: Ensure reports folder has at least one file
         if: always()
-        with:
-          name: playwright-report-shard-${{ matrix.shard }}
-          path: playwright-report/
-          retention-days: 30
+        run: |
+          mkdir -p reports
+          echo "CI placeholder file" > reports/.keep
 
-      # 🔹 Rapports Cucumber (si présents)
+      # 🔹 Upload des rapports Cucumber
       - name: Upload Cucumber reports
-        uses: actions/upload-artifact@v4
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: cucumber-reports-shard-${{ matrix.shard }}
           path: reports/
+          retention-days: 30
+
+      # 🔹 Upload du rapport HTML Playwright
+      - name: Upload Playwright HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-shard-${{ matrix.shard }}
+          path: playwright-report/
           retention-days: 30
